@@ -1,0 +1,11 @@
+{
+  "$note": "Optional thermal receipt printer. Dealership name/address on receipts come from Settings > Dealership in the app. Use 'noop' when you have no printer — the receipt is printed to the server console instead. Full A4 invoices are printed from the browser.",
+
+  "printer": {
+    "type": "noop",
+    "interface": "tcp://192.168.1.100:9100",
+    "paperWidthChars": 48,
+    "openDrawer": false,
+    "$interface_notes": "type=escpos accepts: tcp://HOST:PORT (network), printer:NAME (Windows spooler), /dev/usb/lp0 or COM1 (serial). For type=noop, interface is ignored."
+  }
+}

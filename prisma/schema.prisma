@@ -1,0 +1,182 @@
+// DriveLine Dealer POS — Prisma schema
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider      = "prisma-client-js"
+  // darwin + darwin-arm64 so one Mac build machine can package both Intel and
+  // Apple Silicon .dmgs ("native" only covers the build machine's own arch).
+  binaryTargets = ["native", "windows", "darwin", "darwin-arm64"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite has no enums, so these "enum" values are stored as String and
+// validated in app code (see server/services/constants.js):
+//
+//   Role:            SALES | MANAGER | ADMIN
+//   VehicleStatus:   AVAILABLE | RESERVED | SOLD
+//   Condition:       BRAND_NEW | RECONDITIONED | USED
+//   FuelType:        PETROL | DIESEL | HYBRID | ELECTRIC
+//   Transmission:    AUTO | MANUAL
+//   SaleStatus:      COMPLETED | PENDING | CANCELLED
+//   PaymentMethod:   CASH | CARD | BANK_TRANSFER | CHEQUE | LEASING
+//   PaymentStatus:   PENDING | COMPLETED | CANCELLED
+
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         String     @default("SALES")
+  sales        Sale[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime   @default(now())
+}
+
+// Body type: Car, SUV, Van, Pickup, Motorcycle, Three-wheeler …
+model Category {
+  id       String    @id @default(uuid())
+  name     String
+  vehicles Vehicle[]
+}
+
+model Vehicle {
+  id           String       @id @default(uuid())
+  stockNo      String       @unique
+  categoryId   String
+  category     Category     @relation(fields: [categoryId], references: [id])
+  make         String
+  model        String
+  variant      String?
+  year         Int
+  color        String?
+  chassisNo    String       @unique
+  engineNo     String?
+  regNo        String?      @unique
+  mileageKm    Int          @default(0)
+  fuelType     String       @default("PETROL")
+  transmission String       @default("AUTO")
+  condition    String       @default("RECONDITIONED")
+  costPriceLKR Decimal      @default(0)
+  priceLKR     Decimal
+  status       String       @default("AVAILABLE")
+  notes        String?
+  sales        Sale[]
+  logs         VehicleLog[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Customer {
+  id        String   @id @default(uuid())
+  name      String
+  nic       String?  @unique
+  phone     String
+  email     String?
+  address   String?
+  sales     Sale[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// One vehicle per sale. totalLKR = vehiclePrice + addOns - discount - tradeIn
+model Sale {
+  id              String     @id @default(uuid())
+  invoiceNo       String     @unique
+  vehicleId       String
+  vehicle         Vehicle    @relation(fields: [vehicleId], references: [id])
+  customerId      String
+  customer        Customer   @relation(fields: [customerId], references: [id])
+  userId          String
+  user            User       @relation(fields: [userId], references: [id])
+  vehiclePriceLKR Decimal
+  addOnsLKR       Decimal    @default(0)
+  discountLKR     Decimal    @default(0)
+  tradeInLKR      Decimal    @default(0)
+  tradeInDetails  String?
+  totalLKR        Decimal
+  status          String     @default("PENDING")
+  notes           String?
+  items           SaleItem[]
+  payment         Payment?
+  createdAt       DateTime   @default(now())
+  cancelledAt     DateTime?
+}
+
+// Add-on lines on a sale: registration, insurance, accessories, service pack …
+model SaleItem {
+  id          String  @id @default(uuid())
+  saleId      String
+  sale        Sale    @relation(fields: [saleId], references: [id])
+  description String
+  amountLKR   Decimal
+}
+
+model Payment {
+  id               String    @id @default(uuid())
+  saleId           String    @unique
+  sale             Sale      @relation(fields: [saleId], references: [id])
+  method           String
+  status           String    @default("PENDING")
+  amountLKR        Decimal
+  receivedLKR      Decimal?
+  changeLKR        Decimal?
+  downPaymentLKR   Decimal?
+  financeAmountLKR Decimal?
+  financeCompany   String?
+  reference        String?
+  synced           Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  settledAt        DateTime?
+}
+
+// History of everything that happened to a vehicle (added, price change,
+// reserved, sold, sale cancelled …)
+model VehicleLog {
+  id        String   @id @default(uuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
+  action    String
+  note      String?
+  loggedAt  DateTime @default(now())
+}
+
+// Simple key/value store for dealership details shown on invoices.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Outbox {
+  id        String   @id @default(uuid())
+  entity    String
+  entityId  String
+  operation String
+  payload   String
+  synced    Boolean  @default(false)
+  retries   Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  metadata  String?
+  createdAt DateTime @default(now())
+}
+
+// Cached AI-written summary of the dealership's numbers (optional feature).
+model AIInsight {
+  id          String   @id @default(uuid())
+  narrative   String
+  modelUsed   String   @default("claude-sonnet-4-6")
+  inputHash   String
+  generatedAt DateTime @default(now())
+  stale       Boolean  @default(false)
+}
