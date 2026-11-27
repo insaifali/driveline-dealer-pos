@@ -5,8 +5,8 @@
   "main": "electron/main.js",
   "scripts": {
     "setup": "node scripts/setup.js",
-    "dev": "concurrently \"vite --config client/vite.config.js\" \"nodemon server/index.js\"",
-    "build": "vite build --config client/vite.config.js",
+    "dev": "concurrently \"vite --config ./client/vite.config.mjs --configLoader native\" \"nodemon server/index.js\"",
+    "build": "vite build --config ./client/vite.config.mjs --configLoader native",
     "electron": "electron .",
     "package": "npm run build && electron-builder --publish never",
     "test": "jest --runInBand",
