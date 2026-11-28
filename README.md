@@ -159,3 +159,7 @@ tests/                 Automated tests (npm test)
 ## Tech stack
 
 React 19 + Vite · Express 5 · Prisma + SQLite · Zustand · Electron · optional Supabase sync and Claude API.
+
+## License
+
+ISC © [Saif Ali](https://github.com/insaifali)
